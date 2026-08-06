@@ -1,6 +1,7 @@
 const LOOKSGOOD_DB = require("./db");
 const axios = require("axios");
 const { createPrompt, createPromptForGemini } = require("./promt");
+const { analyseBodyRequest } = require("./lookgoodBodyAnalyse");
 const { DateTime } = require("luxon");
 const { getAnalyseCompletedMessage } = require("./notification/messages");
 const { sendNotification } = require("./notification/sendNotificaiton");
@@ -16,9 +17,10 @@ const getImagesByRequestId = (requestId) =>
     .where("requests.id", requestId)
     .join("images", "requests.channel", "=", "images.channel");
 
-const getLastCompletedRequestByUserFromLast = (userId) =>
+const getLastCompletedRequestByUserFromLast = (userId, type = "face") =>
   LOOKSGOOD_DB("requests")
     .where("user", userId)
+    .where("type", type)
     .where("status", "completed")
     .orderBy("created_at", "desc");
 
@@ -47,6 +49,12 @@ const analyse = async () => {
     if (!request) {
       return;
     }
+
+    if (request.type === "body") {
+      await analyseBodyRequest(request);
+      return;
+    }
+
     await analyseRequest(request);
   } catch (e) {
     console.log(e);
@@ -133,7 +141,7 @@ const analyseRequest = async (request) => {
   const profileImage = usedImages.find((image) => image.type === "face_left");
   const user = await getProfileById(request.user);
 
-  const userRequests = await getLastCompletedRequestByUserFromLast(userId);
+  const userRequests = await getLastCompletedRequestByUserFromLast(userId, "face");
 
   const lastRequest = userRequests[0];
 
